@@ -1,0 +1,130 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: mybarber-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mybarber_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres123
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/1-schema.sql
+      - ./database/seed.sql:/docker-entrypoint-initdb.d/2-seed.sql
+    networks:
+      - mybarber-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # MySQL Database (Alternative)
+  mysql:
+    image: mysql:8.0
+    container_name: mybarber-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: mybarber_db
+      MYSQL_ROOT_PASSWORD: mysql123
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/schema-mysql.sql:/docker-entrypoint-initdb.d/1-schema.sql
+      - ./database/seed-mysql.sql:/docker-entrypoint-initdb.d/2-seed.sql
+    networks:
+      - mybarber-network
+    command: --default-authentication-plugin=mysql_native_password
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    profiles:
+      - mysql
+
+  # Backend API
+  api:
+    build: .
+    container_name: mybarber-api
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      # PostgreSQL
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: mybarber_db
+      DB_USER: postgres
+      DB_PASSWORD: postgres123
+      # MySQL (uncomment if using MySQL)
+      # DB_HOST: mysql
+      # DB_PORT: 3306
+      # DB_NAME: mybarber_db
+      # DB_USER: root
+      # DB_PASSWORD: mysql123
+      JWT_SECRET: mybarber_super_secret_key_2026
+      JWT_EXPIRES_IN: 7d
+      CORS_ORIGIN: "*"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      # mysql:
+      #   condition: service_healthy
+    networks:
+      - mybarber-network
+    volumes:
+      - ./uploads:/app/uploads
+
+  # pgAdmin (PostgreSQL Management)
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: mybarber-pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@mybarber.id
+      PGADMIN_DEFAULT_PASSWORD: admin123
+    ports:
+      - "5050:80"
+    depends_on:
+      - postgres
+    networks:
+      - mybarber-network
+    profiles:
+      - tools
+
+  # phpMyAdmin (MySQL Management)
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: mybarber-phpmyadmin
+    restart: unless-stopped
+    environment:
+      PMA_HOST: mysql
+      PMA_PORT: 3306
+      PMA_USER: root
+      PMA_PASSWORD: mysql123
+    ports:
+      - "8080:80"
+    depends_on:
+      - mysql
+    networks:
+      - mybarber-network
+    profiles:
+      - mysql
+      - tools
+
+networks:
+  mybarber-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  mysql_data:

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test CORS - MyBarber API</title>
+</head>
+<body>
+    <h1>Test MyBarber API CORS</h1>
+    <button onclick="testRegister()">Test Register API</button>
+    <button onclick="testHealth()">Test Health API</button>
+    <pre id="result"></pre>
+
+    <script>
+        async function testHealth() {
+            const result = document.getElementById('result');
+            result.textContent = 'Testing health endpoint...\n';
+            
+            try {
+                const response = await fetch('http://localhost:3000/health');
+                const data = await response.json();
+                result.textContent += 'SUCCESS!\n' + JSON.stringify(data, null, 2);
+            } catch (error) {
+                result.textContent += 'ERROR: ' + error.message;
+            }
+        }
+
+        async function testRegister() {
+            const result = document.getElementById('result');
+            result.textContent = 'Testing register endpoint...\n';
+            
+            try {
+                const response = await fetch('http://localhost:3000/api/auth/register', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        name: 'CORS Test User',
+                        email: 'cors-test-' + Date.now() + '@example.com',
+                        phone: '081234567890',
+                        password: 'password123'
+                    })
+                });
+                
+                const data = await response.json();
+                result.textContent += 'SUCCESS!\n' + JSON.stringify(data, null, 2);
+            } catch (error) {
+                result.textContent += 'ERROR: ' + error.message;
+            }
+        }
+    </script>
+</body>
+</html>

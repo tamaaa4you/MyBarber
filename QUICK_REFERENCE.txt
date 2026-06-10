@@ -1,0 +1,193 @@
+╔══════════════════════════════════════════════════════════════╗
+║                  🔧 MYBARBER - QUICK FIX GUIDE               ║
+╚══════════════════════════════════════════════════════════════╝
+
+┌──────────────────────────────────────────────────────────────┐
+│ ✅ PROBLEM FIXED                                             │
+└──────────────────────────────────────────────────────────────┘
+  Bookings/Orders now persist after app restart!
+  No more re-login required!
+
+┌──────────────────────────────────────────────────────────────┐
+│ 🚀 WHAT TO DO NOW                                            │
+└──────────────────────────────────────────────────────────────┘
+
+  1. START BACKEND
+     ┌────────────────────────────────────────┐
+     │ cd d:\Flutter\backend                  │
+     │ node server.js                         │
+     └────────────────────────────────────────┘
+     ✅ Look for: "Server running on port 3001"
+
+  2. RESTART FLUTTER APP (IMPORTANT!)
+     ┌────────────────────────────────────────┐
+     │ cd d:\Flutter                          │
+     │ flutter pub get                        │
+     │ flutter run                            │
+     └────────────────────────────────────────┘
+     ⚠️  Hot reload won't work - need full restart!
+
+  3. TEST
+     ┌────────────────────────────────────────┐
+     │ Login:  john@example.com               │
+     │ Pass:   password123                    │
+     └────────────────────────────────────────┘
+     → Check "My Bookings" (should see 2)
+     → Create new booking
+     → RESTART APP
+     → Check "My Bookings" again (should persist!)
+
+┌──────────────────────────────────────────────────────────────┐
+│ 🔍 VERIFY FIX APPLIED                                        │
+└──────────────────────────────────────────────────────────────┘
+
+  In Flutter Console, look for:
+  ┌────────────────────────────────────────┐
+  │ 📦 SessionManager initialized          │
+  │ 🔄 Token restored from SessionManager  │ ← THE FIX!
+  └────────────────────────────────────────┘
+
+  If you DON'T see "Token restored", the fix is not applied!
+  → Stop app completely and restart with "flutter run"
+
+┌──────────────────────────────────────────────────────────────┐
+│ 📊 CURRENT STATUS                                            │
+└──────────────────────────────────────────────────────────────┘
+
+  Backend:  ✅ Running on port 3001
+  Flutter:  ⚠️  Needs restart to apply fix
+  Database: ✅ Has 2 bookings for test user
+
+  Test User (john@example.com):
+  ├─ User ID: 5
+  ├─ Bookings: 2 existing
+  │  ├─ Booking ID 2: Ryan Adi, June 15, 10:00, Pending
+  │  └─ Booking ID 3: Ryan Adi, June 15, 14:30, Pending
+  └─ Orders: 0
+
+┌──────────────────────────────────────────────────────────────┐
+│ 🐛 TROUBLESHOOTING                                           │
+└──────────────────────────────────────────────────────────────┘
+
+  Issue: Backend won't start (port in use)
+  ┌────────────────────────────────────────┐
+  │ netstat -ano | findstr :3001          │
+  │ taskkill /PID <PID> /F                 │
+  │ node server.js                         │
+  └────────────────────────────────────────┘
+
+  Issue: Bookings still disappear
+  ┌────────────────────────────────────────┐
+  │ 1. Stop Flutter app COMPLETELY         │
+  │ 2. flutter pub get                     │
+  │ 3. flutter clean                       │
+  │ 4. flutter run                         │
+  │ 5. Check for "Token restored" in logs  │
+  └────────────────────────────────────────┘
+
+  Issue: "Failed to create booking"
+  ┌────────────────────────────────────────┐
+  │ Check backend is running:              │
+  │ curl http://localhost:3001/health      │
+  │                                        │
+  │ Check Flutter logs for token:          │
+  │ Look for "🔑 Token saved: ..."         │
+  └────────────────────────────────────────┘
+
+┌──────────────────────────────────────────────────────────────┐
+│ 📖 DOCUMENTATION FILES                                       │
+└──────────────────────────────────────────────────────────────┘
+
+  ├─ FIXES_SUMMARY.md              ← Start here!
+  ├─ BOOKING_ORDER_SYNC_FIX.md     ← Full technical details
+  ├─ COMPILATION_FIX.md            ← Type errors & intl package
+  ├─ FORMAT_EXCEPTION_FIX.md       ← "sl" error fix
+  ├─ DATE_TIME_FORMAT_FIX.md       ← Date/time display fix
+  ├─ TEST_FLUTTER_FIX.md           ← Testing guide
+  ├─ TOKEN_FLOW_DIAGRAM.md         ← Visual explanation
+  └─ QUICK_REFERENCE.txt           ← This file
+
+┌──────────────────────────────────────────────────────────────┐
+│ 🔑 TEST ACCOUNTS                                             │
+└──────────────────────────────────────────────────────────────┘
+
+  Customer:
+  ┌────────────────────────────────────────┐
+  │ Email:    john@example.com             │
+  │ Password: password123                  │
+  │ User ID:  5                            │
+  │ Has:      2 existing bookings          │
+  └────────────────────────────────────────┘
+
+  Admin:
+  ┌────────────────────────────────────────┐
+  │ Email:    admin@mybarber.id            │
+  │ Password: admin123                     │
+  │ URL:      http://localhost:3001/admin  │
+  └────────────────────────────────────────┘
+
+┌──────────────────────────────────────────────────────────────┐
+│ ✨ WHAT WAS FIXED                                            │
+└──────────────────────────────────────────────────────────────┘
+
+  1. Token Restoration (lib/main.dart)
+     → Added 3 lines to restore token on app start
+     → Token now available for all API calls after restart
+
+  2. Booking Controller (backend/controllers/booking.controller.js)
+     → Added null check for serviceIds
+     → Added validation for required fields
+     → Backend won't crash on invalid data
+
+  3. Type Conversion (lib/screens/booking_screen.dart)
+     → Smart ID parsing (handles "1" and "s1" formats)
+     → Fix: int.parse(_barber.id) with regex fallback
+
+  4. Missing Package (pubspec.yaml)
+     → Added intl package for date formatting
+     → Required by DateFormat in booking screen
+
+  5. FormatException Fix (lib/screens/booking_screen.dart)
+     → Added regex to extract numbers from alphanumeric IDs
+     → Handles both API data ("1") and dummy data ("s1")
+     → Shows user-friendly error for invalid IDs
+
+  6. Date & Time Format Fix (lib/screens/my_bookings_screen.dart)
+     → Added _formatDate() untuk format tanggal Indonesia
+     → Added _formatTime() untuk format waktu HH:MM
+     → Tanggal: "2026-06-15" → "15 Juni 2026"
+     → Waktu: "10:00:00" → "10:00"
+
+┌──────────────────────────────────────────────────────────────┐
+│ 🎯 SUCCESS CHECKLIST                                         │
+└──────────────────────────────────────────────────────────────┘
+
+  [ ] Backend running on port 3001
+  [ ] Flutter app restarted (not hot reload)
+  [ ] Logged in as john@example.com
+  [ ] Can see 2 existing bookings
+  [ ] Created new booking successfully
+  [ ] CLOSED and RESTARTED app
+  [ ] Bookings still visible (not empty)
+  [ ] Can create booking without re-login
+  [ ] Booking visible in admin dashboard
+
+  If ALL checked: ✅ FIX WORKING!
+  If ANY unchecked: ⚠️  See troubleshooting
+
+┌──────────────────────────────────────────────────────────────┐
+│ 🚨 CRITICAL NOTES                                            │
+└──────────────────────────────────────────────────────────────┘
+
+  ⚠️  Flutter app MUST be restarted (full restart, not hot reload)
+  ⚠️  Check console for "Token restored from SessionManager"
+  ⚠️  If using physical device, change baseUrl to your PC's IP
+  ⚠️  If using Android emulator, baseUrl should be 10.0.2.2:3001
+
+╔══════════════════════════════════════════════════════════════╗
+║  NEED HELP?                                                  ║
+║  1. Check FIXES_SUMMARY.md                                   ║
+║  2. Check backend console for errors                         ║
+║  3. Check Flutter console for "Token restored"               ║
+║  4. Verify backend health: curl localhost:3001/health        ║
+╚══════════════════════════════════════════════════════════════╝

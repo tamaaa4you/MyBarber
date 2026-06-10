@@ -1,0 +1,56 @@
+{
+  "name": "mybarber-backend",
+  "version": "1.0.0",
+  "description": "Backend API for MyBarber Indonesia App",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "predev": "node kill-port.js",
+    "dev": "nodemon server.js",
+    "prod": "NODE_ENV=production node server.js",
+    "migrate": "node migrations/run-migrations.js",
+    "seed": "node scripts/seed-database.js",
+    "seed:users": "node scripts/seed-users.js",
+    "test": "node scripts/test-api.js",
+    "lint": "eslint . --ext .js",
+    "lint:fix": "eslint . --ext .js --fix",
+    "pm2:start": "pm2 start ecosystem.config.js",
+    "pm2:stop": "pm2 stop ecosystem.config.js",
+    "pm2:restart": "pm2 restart ecosystem.config.js",
+    "pm2:logs": "pm2 logs mybarber-api",
+    "docker:build": "docker build -t mybarber-api .",
+    "docker:run": "docker run -p 3000:3000 --env-file .env mybarber-api",
+    "docker:up": "docker-compose up -d",
+    "docker:down": "docker-compose down",
+    "docker:logs": "docker-compose logs -f api"
+  },
+  "keywords": [
+    "barber",
+    "booking",
+    "api",
+    "express"
+  ],
+  "author": "MyBarber Indonesia",
+  "license": "MIT",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "compression": "^1.7.4",
+    "cors": "^2.8.5",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "express-rate-limit": "^7.1.5",
+    "express-validator": "^7.0.1",
+    "helmet": "^7.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "morgan": "^1.10.0",
+    "mysql2": "^3.6.5",
+    "pg": "^8.11.3",
+    "pg-hstore": "^2.3.4",
+    "sequelize": "^6.35.2",
+    "sqlite3": "^5.1.7"
+  },
+  "devDependencies": {
+    "axios": "^1.17.0",
+    "nodemon": "^3.0.2"
+  }
+}
