@@ -7,25 +7,36 @@ export function StatusBadge({ status, type = 'booking' }: StatusBadgeProps) {
   const getStatusColor = () => {
     const lowerStatus = status.toLowerCase()
     
-    // Common statuses
-    if (lowerStatus === 'active') return 'bg-green-100 text-green-800'
-    if (lowerStatus === 'inactive') return 'bg-gray-100 text-gray-800'
-    if (lowerStatus === 'pending') return 'bg-yellow-100 text-yellow-800'
-    if (lowerStatus === 'cancelled') return 'bg-red-100 text-red-800'
-    if (lowerStatus === 'completed') return 'bg-blue-100 text-blue-800'
+    // Common statuses - using darker text colors for better visibility
+    if (lowerStatus === 'active') return 'bg-green-100 text-green-800 border border-green-200'
+    if (lowerStatus === 'inactive') return 'bg-gray-200 text-gray-900 border border-gray-300'
+    if (lowerStatus === 'pending') return 'bg-yellow-100 text-yellow-900 border border-yellow-200'
+    if (lowerStatus === 'cancelled') return 'bg-red-100 text-red-900 border border-red-200'
+    if (lowerStatus === 'completed') return 'bg-green-100 text-green-900 border border-green-200'
     
     // Booking specific
-    if (lowerStatus === 'confirmed') return 'bg-green-100 text-green-800'
-    if (lowerStatus === 'in_progress') return 'bg-purple-100 text-purple-800'
+    if (lowerStatus === 'confirmed') return 'bg-green-100 text-green-900 border border-green-200'
+    if (lowerStatus === 'in_progress') return 'bg-purple-100 text-purple-900 border border-purple-200'
     
     // Order specific
-    if (lowerStatus === 'processing') return 'bg-blue-100 text-blue-800'
-    if (lowerStatus === 'shipped') return 'bg-purple-100 text-purple-800'
+    if (lowerStatus === 'processing') return 'bg-blue-100 text-blue-900 border border-blue-200'
     
-    return 'bg-gray-100 text-gray-800'
+    // Legacy statuses (map to completed)
+    if (lowerStatus === 'shipped' || lowerStatus === 'delivered') {
+      return 'bg-green-100 text-green-900 border border-green-200'
+    }
+    
+    return 'bg-gray-200 text-gray-900 border border-gray-300'
   }
 
   const formatStatus = (str: string) => {
+    const lowerStatus = str.toLowerCase()
+    
+    // Map legacy statuses to new ones
+    if (lowerStatus === 'shipped' || lowerStatus === 'delivered') {
+      return 'Completed'
+    }
+    
     return str
       .replace(/_/g, ' ')
       .split(' ')

@@ -31,13 +31,22 @@ export function formatDate(date: string | Date): string {
 }
 
 export function formatDateTime(date: string | Date): string {
-  return new Intl.DateTimeFormat('id-ID', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(date))
+  if (!date) return 'N/A'
+  try {
+    const dateObj = typeof date === 'string' ? new Date(date) : date
+    // Check if date is valid
+    if (isNaN(dateObj.getTime())) return 'N/A'
+    
+    return new Intl.DateTimeFormat('id-ID', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(dateObj)
+  } catch (error) {
+    return 'N/A'
+  }
 }
 
 export function formatTime(timeStr: string): string {

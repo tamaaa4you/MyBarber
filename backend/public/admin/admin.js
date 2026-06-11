@@ -1,10 +1,29 @@
 // API Configuration
-const API_BASE_URL = 'http://localhost:3000/api';
+const API_BASE_URL = 'http://localhost:3001/api';
 let authToken = null;
 let currentTab = 'bookings';
 
-// Check if already logged in
+// Check if already logged in or auto-login via JWT
 window.addEventListener('DOMContentLoaded', () => {
+    // Check for JWT token in URL (auto-login)
+    const urlParams = new URLSearchParams(window.location.search);
+    const jwtFromUrl = urlParams.get('jwt') || urlParams.get('token');
+    
+    if (jwtFromUrl) {
+        console.log('🔐 Auto-login: JWT token detected in URL');
+        // Store token and redirect to clean URL
+        authToken = jwtFromUrl;
+        localStorage.setItem('adminToken', jwtFromUrl);
+        
+        // Clean URL (remove token from address bar)
+        window.history.replaceState({}, document.title, '/admin/');
+        
+        showDashboard();
+        loadAllData();
+        return;
+    }
+    
+    // Check for existing token in localStorage
     const token = localStorage.getItem('adminToken');
     if (token) {
         authToken = token;
@@ -145,6 +164,12 @@ async function loadBookings() {
     try {
         const data = await apiRequest('/admin/bookings');
         const bookings = data.bookings || [];
+        
+        console.log('📊 Admin Panel: Loaded bookings:', bookings);
+        if (bookings.length > 0) {
+            console.log('   Sample booking data:', bookings[0]);
+            console.log('   total_price value:', bookings[0].total_price, 'type:', typeof bookings[0].total_price);
+        }
         
         const html = `
             <table>
@@ -476,7 +501,10 @@ async function deactivateUser(id) {
 
 // Utility Functions
 function formatPrice(price) {
-    return new Intl.NumberFormat('id-ID').format(price);
+    console.log(`formatPrice called with: ${price} (type: ${typeof price})`);
+    const formatted = new Intl.NumberFormat('id-ID').format(price);
+    console.log(`   Result: ${formatted}`);
+    return formatted;
 }
 
 function formatDate(dateString) {

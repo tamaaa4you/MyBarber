@@ -1,420 +1,307 @@
+const { User, Order, OrderItem, Booking, Product, Barber } = require('../models');
+const { Op } = require('sequelize');
 const { sequelize } = require('../config/database');
-const { Booking, Order, OrderItem, User, Barber, Product, Service } = require('../models');
-const { QueryTypes } = require('sequelize');
 
-// Dashboard Overview - Total stats
-exports.getOverview = async (req, res) => {
-  try {
-    const { period = '30' } = req.query; // days
-    const daysAgo = new Date();
-    daysAgo.setDate(daysAgo.getDate() - parseInt(period));
-
-    // Total counts
-    const [totals] = await sequelize.query(`
-      SELECT
-        (SELECT COUNT(*) FROM users WHERE role='customer') as total_users,
-        (SELECT COUNT(*) FROM barbers) as total_barbers,
-        (SELECT COUNT(*) FROM bookings) as total_bookings,
-        (SELECT COUNT(*) FROM orders) as total_orders,
-        (SELECT COUNT(*) FROM products) as total_products,
-        (SELECT COUNT(*) FROM services) as total_services
-    `);
-
-    // Period stats
-    const [periodStats] = await sequelize.query(`
-      SELECT
-        (SELECT COUNT(*) FROM users WHERE role='customer' AND created_at >= :date) as new_users,
-        (SELECT COUNT(*) FROM bookings WHERE created_at >= :date) as new_bookings,
-        (SELECT COUNT(*) FROM orders WHERE created_at >= :date) as new_orders,
-        (SELECT COALESCE(SUM(total_amount), 0) FROM orders WHERE status IN ('confirmed','processing','shipped','completed') AND created_at >= :date) as period_revenue,
-        (SELECT COALESCE(SUM(total_price), 0) FROM bookings WHERE status IN ('confirmed','completed') AND created_at >= :date) as booking_revenue
-    `, {
-      replacements: { date: daysAgo },
-      type: QueryTypes.SELECT
-    });
-
-    // Status breakdown
-    const [bookingStatus] = await sequelize.query(`
-      SELECT 
-        SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END) as pending,
-        SUM(CASE WHEN status='confirmed' THEN 1 ELSE 0 END) as confirmed,
-        SUM(CASE WHEN status='completed' THEN 1 ELSE 0 END) as completed,
-        SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END) as cancelled
-      FROM bookings
-    `);
-
-    const [orderStatus] = await sequelize.query(`
-      SELECT 
-        SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END) as pending,
-        SUM(CASE WHEN status='processing' THEN 1 ELSE 0 END) as processing,
-        SUM(CASE WHEN status='shipped' THEN 1 ELSE 0 END) as shipped,
-        SUM(CASE WHEN status='completed' THEN 1 ELSE 0 END) as completed,
-        SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END) as cancelled
-      FROM orders
-    `);
-
-    res.json({
-      success: true,
-      data: {
-        totals: totals[0] || {},
-        period: {
-          days: parseInt(period),
-          new_users: periodStats[0]?.new_users || 0,
-          new_bookings: periodStats[0]?.new_bookings || 0,
-          new_orders: periodStats[0]?.new_orders || 0,
-          period_revenue: parseFloat(periodStats[0]?.period_revenue || 0),
-          booking_revenue: parseFloat(periodStats[0]?.booking_revenue || 0),
-          total_revenue: parseFloat(periodStats[0]?.period_revenue || 0) + parseFloat(periodStats[0]?.booking_revenue || 0)
-        },
-        status: {
-          bookings: bookingStatus[0] || {},
-          orders: orderStatus[0] || {}
-        }
-      }
-    });
-  } catch (error) {
-    console.error('Get overview error:', error);
-    res.status(500).json({ success: false, error: 'Failed to fetch overview' });
-  }
-};
-
-// Revenue Analytics
-exports.getRevenue = async (req, res) => {
-  try {
-    const { start_date, end_date } = req.query;
-    
-    const [revenue] = await sequelize.query(`
-      SELECT 
-        COALESCE(SUM(CASE WHEN o.status IN ('confirmed','processing','shipped','completed') THEN o.total_amount ELSE 0 END), 0) as order_revenue,
-        COALESCE(SUM(CASE WHEN b.status IN ('confirmed','completed') THEN b.total_price ELSE 0 END), 0) as booking_revenue,
-        COUNT(DISTINCT CASE WHEN o.status IN ('confirmed','processing','shipped','completed') THEN o.id END) as total_orders,
-        COUNT(DISTINCT CASE WHEN b.status IN ('confirmed','completed') THEN b.id END) as total_bookings
-      FROM orders o
-      LEFT JOIN bookings b ON DATE(o.created_at) = DATE(b.created_at)
-      WHERE 
-        (:start_date IS NULL OR o.created_at >= :start_date)
-        AND (:end_date IS NULL OR o.created_at <= :end_date)
-    `, {
-      replacements: { start_date: start_date || null, end_date: end_date || null },
-      type: QueryTypes.SELECT
-    });
-
-    const data = revenue[0];
-    data.total_revenue = parseFloat(data.order_revenue) + parseFloat(data.booking_revenue);
-
-    res.json({ success: true, data });
-  } catch (error) {
-    console.error('Get revenue error:', error);
-    res.status(500).json({ success: false, error: 'Failed to fetch revenue' });
-  }
-};
-
-// Revenue Trend (daily for last 30 days)
-exports.getRevenueTrend = async (req, res) => {
-  try {
-    const { days = 30 } = req.query;
-
-    const [trend] = await sequelize.query(`
-      SELECT 
-        DATE(created_at) as date,
-        COALESCE(SUM(CASE WHEN status IN ('confirmed','processing','shipped','completed') THEN total_amount ELSE 0 END), 0) as revenue
-      FROM orders
-      WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL :days DAY)
-      GROUP BY DATE(created_at)
-      ORDER BY date ASC
-    `, {
-      replacements: { days: parseInt(days) },
-      type: QueryTypes.SELECT
-    });
-
-    res.json({ success: true, data: trend });
-  } catch (error) {
-    console.error('Get revenue trend error:', error);
-    res.status(500).json({ success: false, error: 'Failed to fetch revenue trend' });
-  }
-};
-
-// User Growth
+// Get user growth analytics
 exports.getUserGrowth = async (req, res) => {
   try {
     const { days = 30 } = req.query;
-
-    const [growth] = await sequelize.query(`
-      SELECT 
-        DATE(created_at) as date,
-        COUNT(*) as new_users
-      FROM users
-      WHERE role='customer' AND created_at >= DATE_SUB(CURDATE(), INTERVAL :days DAY)
-      GROUP BY DATE(created_at)
-      ORDER BY date ASC
-    `, {
-      replacements: { days: parseInt(days) },
-      type: QueryTypes.SELECT
+    
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - parseInt(days));
+    
+    // Get daily user registrations
+    const userGrowth = await User.findAll({
+      attributes: [
+        [sequelize.fn('DATE', sequelize.col('created_at')), 'date'],
+        [sequelize.fn('COUNT', sequelize.col('id')), 'new_users']
+      ],
+      where: {
+        created_at: {
+          [Op.gte]: startDate
+        },
+        role: 'customer'
+      },
+      group: [sequelize.fn('DATE', sequelize.col('created_at'))],
+      order: [[sequelize.fn('DATE', sequelize.col('created_at')), 'ASC']],
+      raw: true
     });
-
-    res.json({ success: true, data: growth });
+    
+    console.log(`📊 User growth: ${userGrowth.length} data points`);
+    
+    res.json({
+      success: true,
+      data: userGrowth
+    });
   } catch (error) {
     console.error('Get user growth error:', error);
-    res.status(500).json({ success: false, error: 'Failed to fetch user growth' });
+    res.status(500).json({
+      success: false,
+      error: 'Failed to fetch user growth data',
+      message: error.message
+    });
   }
 };
 
-// User Demographics
-exports.getUserDemographics = async (req, res) => {
-  try {
-    const [demographics] = await sequelize.query(`
-      SELECT 
-        role,
-        status,
-        COUNT(*) as count
-      FROM users
-      GROUP BY role, status
-    `);
-
-    res.json({ success: true, data: demographics });
-  } catch (error) {
-    console.error('Get demographics error:', error);
-    res.status(500).json({ success: false, error: 'Failed to fetch demographics' });
-  }
-};
-
-// Booking Statistics
-exports.getBookingStats = async (req, res) => {
-  try {
-    const [stats] = await sequelize.query(`
-      SELECT 
-        status,
-        COUNT(*) as count,
-        COALESCE(SUM(total_price), 0) as total_revenue
-      FROM bookings
-      GROUP BY status
-    `);
-
-    res.json({ success: true, data: stats });
-  } catch (error) {
-    console.error('Get booking stats error:', error);
-    res.status(500).json({ success: false, error: 'Failed to fetch booking stats' });
-  }
-};
-
-// Booking Trend
-exports.getBookingTrend = async (req, res) => {
+// Get revenue trend analytics
+exports.getRevenueTrend = async (req, res) => {
   try {
     const { days = 30 } = req.query;
-
-    const [trend] = await sequelize.query(`
-      SELECT 
-        DATE(booking_date) as date,
-        COUNT(*) as bookings,
-        COALESCE(SUM(total_price), 0) as revenue
-      FROM bookings
-      WHERE booking_date >= DATE_SUB(CURDATE(), INTERVAL :days DAY)
-      GROUP BY DATE(booking_date)
-      ORDER BY date ASC
-    `, {
-      replacements: { days: parseInt(days) },
-      type: QueryTypes.SELECT
+    
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - parseInt(days));
+    
+    // Get daily revenue from orders
+    const revenueTrend = await Order.findAll({
+      attributes: [
+        [sequelize.fn('DATE', sequelize.col('created_at')), 'date'],
+        [sequelize.fn('SUM', sequelize.col('totalAmount')), 'revenue']
+      ],
+      where: {
+        created_at: {
+          [Op.gte]: startDate
+        },
+        status: {
+          [Op.in]: ['completed', 'processing']
+        }
+      },
+      group: [sequelize.fn('DATE', sequelize.col('created_at'))],
+      order: [[sequelize.fn('DATE', sequelize.col('created_at')), 'ASC']],
+      raw: true
     });
-
-    res.json({ success: true, data: trend });
-  } catch (error) {
-    console.error('Get booking trend error:', error);
-    res.status(500).json({ success: false, error: 'Failed to fetch booking trend' });
-  }
-};
-
-// Bookings by Barber
-exports.getBookingsByBarber = async (req, res) => {
-  try {
-    const [data] = await sequelize.query(`
-      SELECT 
-        b.id,
-        b.name,
-        COUNT(bk.id) as total_bookings,
-        COALESCE(SUM(bk.total_price), 0) as total_revenue,
-        AVG(b.rating) as avg_rating
-      FROM barbers b
-      LEFT JOIN bookings bk ON b.id = bk.barber_id
-      GROUP BY b.id, b.name
-      ORDER BY total_bookings DESC
-    `);
-
-    res.json({ success: true, data });
-  } catch (error) {
-    console.error('Get bookings by barber error:', error);
-    res.status(500).json({ success: false, error: 'Failed to fetch bookings by barber' });
-  }
-};
-
-// Bookings by Service
-exports.getBookingsByService = async (req, res) => {
-  try {
-    // Note: service_ids is stored as comma-separated string
-    const [data] = await sequelize.query(`
-      SELECT 
-        s.id,
-        s.name,
-        s.price,
-        COUNT(b.id) as booking_count
-      FROM services s
-      LEFT JOIN bookings b ON FIND_IN_SET(s.id, b.service_ids) > 0
-      GROUP BY s.id, s.name, s.price
-      ORDER BY booking_count DESC
-    `);
-
-    res.json({ success: true, data });
-  } catch (error) {
-    console.error('Get bookings by service error:', error);
-    res.status(500).json({ success: false, error: 'Failed to fetch bookings by service' });
-  }
-};
-
-// Order Statistics
-exports.getOrderStats = async (req, res) => {
-  try {
-    const [stats] = await sequelize.query(`
-      SELECT 
-        status,
-        COUNT(*) as count,
-        COALESCE(SUM(total_amount), 0) as total_revenue
-      FROM orders
-      GROUP BY status
-    `);
-
-    res.json({ success: true, data: stats });
-  } catch (error) {
-    console.error('Get order stats error:', error);
-    res.status(500).json({ success: false, error: 'Failed to fetch order stats' });
-  }
-};
-
-// Order Trend
-exports.getOrderTrend = async (req, res) => {
-  try {
-    const { days = 30 } = req.query;
-
-    const [trend] = await sequelize.query(`
-      SELECT 
-        DATE(created_at) as date,
-        COUNT(*) as orders,
-        COALESCE(SUM(total_amount), 0) as revenue
-      FROM orders
-      WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL :days DAY)
-      GROUP BY DATE(created_at)
-      ORDER BY date ASC
-    `, {
-      replacements: { days: parseInt(days) },
-      type: QueryTypes.SELECT
+    
+    // Parse revenue to float
+    const formattedRevenue = revenueTrend.map(item => ({
+      date: item.date,
+      revenue: parseFloat(item.revenue) || 0
+    }));
+    
+    console.log(`📊 Revenue trend: ${formattedRevenue.length} data points`);
+    
+    res.json({
+      success: true,
+      data: formattedRevenue
     });
-
-    res.json({ success: true, data: trend });
   } catch (error) {
-    console.error('Get order trend error:', error);
-    res.status(500).json({ success: false, error: 'Failed to fetch order trend' });
+    console.error('Get revenue trend error:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Failed to fetch revenue trend data',
+      message: error.message
+    });
   }
 };
 
-// Orders by Product
-exports.getOrdersByProduct = async (req, res) => {
-  try {
-    const [data] = await sequelize.query(`
-      SELECT 
-        p.id,
-        p.name,
-        p.category,
-        COALESCE(SUM(oi.quantity), 0) as total_sold,
-        COALESCE(SUM(oi.subtotal), 0) as total_revenue
-      FROM products p
-      LEFT JOIN order_items oi ON p.id = oi.product_id
-      GROUP BY p.id, p.name, p.category
-      ORDER BY total_sold DESC
-    `);
-
-    res.json({ success: true, data });
-  } catch (error) {
-    console.error('Get orders by product error:', error);
-    res.status(500).json({ success: false, error: 'Failed to fetch orders by product' });
-  }
-};
-
-// Top Selling Products
+// Get top selling products
 exports.getTopSellingProducts = async (req, res) => {
   try {
-    const { limit = 10 } = req.query;
-
-    const [data] = await sequelize.query(`
-      SELECT 
-        p.id,
-        p.name,
-        p.category,
-        p.price,
-        p.stock,
-        COALESCE(SUM(oi.quantity), 0) as total_sold,
-        COALESCE(SUM(oi.subtotal), 0) as total_revenue
-      FROM products p
-      LEFT JOIN order_items oi ON p.id = oi.product_id
-      GROUP BY p.id, p.name, p.category, p.price, p.stock
-      ORDER BY total_sold DESC
-      LIMIT :limit
-    `, {
-      replacements: { limit: parseInt(limit) },
-      type: QueryTypes.SELECT
+    const { limit = 5 } = req.query;
+    
+    // Get top products by total sales
+    const topProducts = await OrderItem.findAll({
+      attributes: [
+        'productId',
+        [sequelize.fn('SUM', sequelize.col('quantity')), 'total_sold'],
+        [sequelize.fn('SUM', sequelize.col('subtotal')), 'total_revenue']
+      ],
+      include: [{
+        model: Product,
+        as: 'product',
+        attributes: ['id', 'name', 'category', 'price', 'imageUrl']
+      }],
+      group: ['productId', 'product.id'],
+      order: [[sequelize.fn('SUM', sequelize.col('subtotal')), 'DESC']],
+      limit: parseInt(limit),
+      raw: false
     });
-
-    res.json({ success: true, data });
+    
+    // Format the data
+    const formattedProducts = topProducts.map(item => ({
+      id: item.product.id,
+      name: item.product.name,
+      category: item.product.category,
+      price: parseFloat(item.product.price),
+      total_sold: parseInt(item.get('total_sold')) || 0,
+      total_revenue: parseFloat(item.get('total_revenue')) || 0,
+      imageUrl: item.product.imageUrl
+    }));
+    
+    console.log(`📊 Top products: ${formattedProducts.length} items`);
+    
+    res.json({
+      success: true,
+      data: formattedProducts
+    });
   } catch (error) {
     console.error('Get top selling products error:', error);
-    res.status(500).json({ success: false, error: 'Failed to fetch top selling products' });
-  }
-};
-
-// Low Stock Products
-exports.getLowStockProducts = async (req, res) => {
-  try {
-    const { threshold = 10 } = req.query;
-
-    const products = await Product.findAll({
-      where: sequelize.where(
-        sequelize.col('stock'),
-        '<=',
-        parseInt(threshold)
-      ),
-      order: [['stock', 'ASC']],
-      limit: 20
+    res.status(500).json({
+      success: false,
+      error: 'Failed to fetch top selling products',
+      message: error.message
     });
-
-    res.json({ success: true, data: products });
-  } catch (error) {
-    console.error('Get low stock products error:', error);
-    res.status(500).json({ success: false, error: 'Failed to fetch low stock products' });
   }
 };
 
-// Barber Performance
+// Get barber performance analytics
 exports.getBarberPerformance = async (req, res) => {
   try {
-    const [data] = await sequelize.query(`
-      SELECT 
-        b.id,
-        b.name,
-        b.specialty,
-        b.rating,
-        COUNT(bk.id) as total_bookings,
-        COALESCE(SUM(bk.total_price), 0) as total_revenue,
-        COUNT(CASE WHEN bk.status='completed' THEN 1 END) as completed_bookings,
-        COUNT(CASE WHEN bk.status='cancelled' THEN 1 END) as cancelled_bookings
-      FROM barbers b
-      LEFT JOIN bookings bk ON b.id = bk.barber_id
-      WHERE b.status = 'active'
-      GROUP BY b.id, b.name, b.specialty, b.rating
-      ORDER BY total_revenue DESC
-    `);
-
-    res.json({ success: true, data });
+    // Get barbers with booking count and revenue
+    const barberPerformance = await Barber.findAll({
+      attributes: [
+        'id',
+        'name',
+        'specialty',
+        'rating',
+        'imageUrl',
+        [
+          sequelize.literal(`(
+            SELECT COUNT(*)
+            FROM bookings
+            WHERE bookings.barberId = Barber.id
+            AND bookings.status IN ('confirmed', 'completed')
+          )`),
+          'total_bookings'
+        ],
+        [
+          sequelize.literal(`(
+            SELECT COALESCE(SUM(totalPrice), 0)
+            FROM bookings
+            WHERE bookings.barberId = Barber.id
+            AND bookings.status IN ('confirmed', 'completed')
+          )`),
+          'total_revenue'
+        ]
+      ],
+      order: [
+        [sequelize.literal('total_revenue'), 'DESC'],
+        ['rating', 'DESC']
+      ],
+      raw: true
+    });
+    
+    // Format the data
+    const formattedPerformance = barberPerformance.map(barber => ({
+      id: barber.id,
+      name: barber.name,
+      specialty: barber.specialty,
+      rating: parseFloat(barber.rating) || 0,
+      total_bookings: parseInt(barber.total_bookings) || 0,
+      total_revenue: parseFloat(barber.total_revenue) || 0,
+      imageUrl: barber.imageUrl
+    }));
+    
+    console.log(`📊 Barber performance: ${formattedPerformance.length} barbers`);
+    
+    res.json({
+      success: true,
+      data: formattedPerformance
+    });
   } catch (error) {
     console.error('Get barber performance error:', error);
-    res.status(500).json({ success: false, error: 'Failed to fetch barber performance' });
+    res.status(500).json({
+      success: false,
+      error: 'Failed to fetch barber performance data',
+      message: error.message
+    });
   }
 };
 
-module.exports = exports;
+// Get dashboard overview analytics
+exports.getDashboardOverview = async (req, res) => {
+  try {
+    const { period = 30 } = req.query;
+    
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - parseInt(period));
+    
+    // Get total counts
+    const [totalUsers, totalBarbers, totalBookings, totalOrders] = await Promise.all([
+      User.count({ where: { role: 'customer' } }),
+      Barber.count(),
+      Booking.count(),
+      Order.count()
+    ]);
+    
+    // Get period stats
+    const [periodUsers, periodBookings, periodOrders] = await Promise.all([
+      User.count({
+        where: {
+          created_at: { [Op.gte]: startDate },
+          role: 'customer'
+        }
+      }),
+      Booking.count({
+        where: {
+          created_at: { [Op.gte]: startDate }
+        }
+      }),
+      Order.count({
+        where: {
+          created_at: { [Op.gte]: startDate }
+        }
+      })
+    ]);
+    
+    // Get period revenue
+    const periodRevenue = await Order.sum('totalAmount', {
+      where: {
+        created_at: { [Op.gte]: startDate },
+        status: { [Op.in]: ['completed', 'processing'] }
+      }
+    });
+    
+    // Get booking status counts
+    const bookingStatusCounts = await Booking.findAll({
+      attributes: [
+        'status',
+        [sequelize.fn('COUNT', sequelize.col('id')), 'count']
+      ],
+      group: ['status'],
+      raw: true
+    });
+    
+    // Format booking status
+    const bookingStatus = {
+      pending: 0,
+      confirmed: 0,
+      completed: 0,
+      cancelled: 0
+    };
+    
+    bookingStatusCounts.forEach(item => {
+      bookingStatus[item.status] = parseInt(item.count);
+    });
+    
+    const overview = {
+      totals: {
+        total_users: totalUsers,
+        total_barbers: totalBarbers,
+        total_bookings: totalBookings,
+        total_orders: totalOrders
+      },
+      period: {
+        new_users: periodUsers,
+        new_bookings: periodBookings,
+        new_orders: periodOrders,
+        total_revenue: parseFloat(periodRevenue) || 0
+      },
+      status: {
+        bookings: bookingStatus
+      }
+    };
+    
+    console.log(`📊 Dashboard overview: ${period} days`);
+    
+    res.json({
+      success: true,
+      data: overview
+    });
+  } catch (error) {
+    console.error('Get dashboard overview error:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Failed to fetch dashboard overview',
+      message: error.message
+    });
+  }
+};

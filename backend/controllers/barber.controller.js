@@ -4,7 +4,9 @@ exports.getAllBarbers = async (req, res) => {
   try {
     const { isAvailable } = req.query;
     
-    const where = {};
+    // For customer app, only show active barbers (is_active = 1)
+    const where = { isActive: true };
+    
     if (isAvailable !== undefined) {
       where.isAvailable = isAvailable === 'true';
     }
@@ -111,7 +113,14 @@ exports.getBarberAvailability = async (req, res) => {
 
 exports.createBarber = async (req, res) => {
   try {
-    const barber = await Barber.create(req.body);
+    // Convert status string to isActive boolean if status is provided
+    const createData = { ...req.body };
+    if (createData.status) {
+      createData.isActive = createData.status === 'active';
+      delete createData.status; // Remove status from create data
+    }
+    
+    const barber = await Barber.create(createData);
     res.status(201).json({
       message: 'Barber created successfully',
       barber
@@ -131,7 +140,14 @@ exports.updateBarber = async (req, res) => {
       return res.status(404).json({ error: 'Barber not found' });
     }
 
-    await barber.update(req.body);
+    // Convert status string to isActive boolean if status is provided
+    const updateData = { ...req.body };
+    if (updateData.status) {
+      updateData.isActive = updateData.status === 'active';
+      delete updateData.status; // Remove status from update data
+    }
+
+    await barber.update(updateData);
 
     res.json({
       message: 'Barber updated successfully',

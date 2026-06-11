@@ -47,6 +47,32 @@ export default function OrdersPage() {
     }
   }
 
+  const completeOrder = async (orderId: string | number) => {
+    try {
+      const response = await apiClient.put(`/admin/orders/${orderId}/complete`)
+      if (response.success) {
+        toast.success('Order marked as completed')
+        fetchOrders()
+      }
+    } catch (error) {
+      console.error('Failed to complete order:', error)
+      toast.error('Failed to complete order')
+    }
+  }
+
+  const cancelOrder = async (orderId: string | number) => {
+    try {
+      const response = await apiClient.put(`/admin/orders/${orderId}/cancel`)
+      if (response.success) {
+        toast.success('Order cancelled and stock restored')
+        fetchOrders()
+      }
+    } catch (error) {
+      console.error('Failed to cancel order:', error)
+      toast.error('Failed to cancel order')
+    }
+  }
+
   const rejectOrder = async (orderId: string | number) => {
     try {
       const response = await apiClient.put(`/admin/orders/${orderId}/reject`)
@@ -79,7 +105,6 @@ export default function OrdersPage() {
     all: orders.length,
     pending: orders.filter(o => o.status === 'pending').length,
     processing: orders.filter(o => o.status === 'processing').length,
-    shipped: orders.filter(o => o.status === 'shipped').length,
     completed: orders.filter(o => o.status === 'completed').length,
     cancelled: orders.filter(o => o.status === 'cancelled').length,
   }
@@ -110,7 +135,6 @@ export default function OrdersPage() {
           { label: 'All', value: 'all', count: stats.all },
           { label: 'Pending', value: 'pending', count: stats.pending },
           { label: 'Processing', value: 'processing', count: stats.processing },
-          { label: 'Shipped', value: 'shipped', count: stats.shipped },
           { label: 'Completed', value: 'completed', count: stats.completed },
           { label: 'Cancelled', value: 'cancelled', count: stats.cancelled },
         ].map((tab) => (
@@ -219,6 +243,24 @@ export default function OrdersPage() {
                         >
                           <XCircle className="h-4 w-4" />
                           Reject
+                        </button>
+                      </div>
+                    )}
+                    {order.status === 'processing' && (
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => completeOrder(order.id)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-green-100 px-3 py-1.5 text-sm font-medium text-green-700 hover:bg-green-200 transition-colors"
+                        >
+                          <CheckCircle className="h-4 w-4" />
+                          Complete
+                        </button>
+                        <button
+                          onClick={() => cancelOrder(order.id)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-red-100 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-200 transition-colors"
+                        >
+                          <XCircle className="h-4 w-4" />
+                          Cancel
                         </button>
                       </div>
                     )}

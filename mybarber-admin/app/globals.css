@@ -91,4 +91,26 @@
   .text-balance {
     text-wrap: balance;
   }
+  
+  /* Force darker colors for better visibility */
+  .text-muted {
+    color: #333333 !important;
+  }
+  
+  .text-muted-foreground {
+    color: #333333 !important;
+  }
+  
+  /* Status badge overrides */
+  .bg-gray-100 {
+    background-color: #e5e5e5 !important;
+  }
+  
+  .text-gray-800 {
+    color: #1a1a1a !important;
+  }
+  
+  .text-gray-900 {
+    color: #000000 !important;
+  }
 }

@@ -25,12 +25,33 @@ exports.getAllBookings = async (req, res) => {
 
     console.log(`📊 Admin: Fetched ${bookings.length} bookings`);
     
-    // Convert to plain objects
+    // Convert to plain objects and format numbers
     const plainBookings = bookings.map(b => {
       const booking = b.get({ plain: true });
-      console.log(`   Booking ${booking.id}: ${booking.booking_date} ${booking.booking_time} - Rp ${booking.total_price}`);
-      return booking;
+      // Sequelize returns camelCase after .get({ plain: true }) because of aliases
+      console.log(`   Booking ${booking.id}: ${booking.bookingDate} ${booking.bookingTime} - Rp ${booking.totalPrice} (type: ${typeof booking.totalPrice})`);
+      
+      const converted = {
+        ...booking,
+        // Keep camelCase versions
+        totalPrice: parseFloat(booking.totalPrice) || 0,
+        totalDuration: booking.totalDuration ? parseInt(booking.totalDuration) : 0,
+        // Add snake_case versions for admin panel compatibility
+        booking_date: booking.bookingDate,
+        booking_time: booking.bookingTime,
+        total_price: parseFloat(booking.totalPrice) || 0,
+        total_duration: booking.totalDuration ? parseInt(booking.totalDuration) : 0
+      };
+      
+      console.log(`   After conversion: total_price = ${converted.total_price} (type: ${typeof converted.total_price})`);
+      
+      return converted;
     });
+    
+    console.log(`\n📤 Sending ${plainBookings.length} bookings to admin`);
+    if (plainBookings.length > 0) {
+      console.log(`   Sample booking #${plainBookings[0].id}: total_price = ${plainBookings[0].total_price}`);
+    }
 
     res.json({ success: true, bookings: plainBookings });
   } catch (error) {
@@ -79,6 +100,54 @@ exports.rejectBooking = async (req, res) => {
   }
 };
 
+// Complete booking
+exports.completeBooking = async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    const booking = await Booking.findByPk(id);
+    if (!booking) {
+      return res.status(404).json({ error: 'Booking not found' });
+    }
+
+    if (booking.status !== 'confirmed') {
+      return res.status(400).json({ error: 'Can only complete confirmed bookings' });
+    }
+
+    booking.status = 'completed';
+    await booking.save();
+
+    res.json({ success: true, message: 'Booking completed', booking });
+  } catch (error) {
+    console.error('Complete booking error:', error);
+    res.status(500).json({ error: 'Failed to complete booking' });
+  }
+};
+
+// Cancel booking (from confirmed)
+exports.cancelBooking = async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    const booking = await Booking.findByPk(id);
+    if (!booking) {
+      return res.status(404).json({ error: 'Booking not found' });
+    }
+
+    if (booking.status !== 'confirmed') {
+      return res.status(400).json({ error: 'Can only cancel confirmed bookings' });
+    }
+
+    booking.status = 'cancelled';
+    await booking.save();
+
+    res.json({ success: true, message: 'Booking cancelled', booking });
+  } catch (error) {
+    console.error('Cancel booking error:', error);
+    res.status(500).json({ error: 'Failed to cancel booking' });
+  }
+};
+
 // Get all orders (admin)
 exports.getAllOrders = async (req, res) => {
   try {
@@ -94,7 +163,47 @@ exports.getAllOrders = async (req, res) => {
       order: [['createdAt', 'DESC']]
     });
 
-    res.json({ success: true, orders });
+    console.log(`📊 Admin: Fetched ${orders.length} orders`);
+
+    // Convert totalAmount to number and format dates
+    const formattedOrders = orders.map(order => {
+      const orderData = order.toJSON();
+      
+      console.log(`   Order ${orderData.id}: totalAmount = '${orderData.totalAmount}' (${typeof orderData.totalAmount})`);
+      const convertedAmount = parseFloat(orderData.totalAmount) || 0;
+      console.log(`   Converted to: ${convertedAmount} (${typeof convertedAmount})`);
+      
+      return {
+        ...orderData,
+        total_amount: convertedAmount,
+        // Add snake_case for order_number for consistency
+        order_number: orderData.orderNumber,
+        // Add formatted date fields as ISO strings
+        date: orderData.createdAt ? new Date(orderData.createdAt).toISOString() : null,
+        created_at: orderData.createdAt ? new Date(orderData.createdAt).toISOString() : null,
+        updated_at: orderData.updatedAt ? new Date(orderData.updatedAt).toISOString() : null,
+        items: orderData.items?.map(item => ({
+          ...item,
+          price: parseFloat(item.price) || 0,
+          subtotal: parseFloat(item.subtotal) || 0
+        }))
+      };
+    });
+
+    console.log(`📤 Admin: Sending ${formattedOrders.length} orders`);
+    if (formattedOrders.length > 0) {
+      console.log(`   First order #${formattedOrders[0].id}:`);
+      console.log(`     - total_amount: ${formattedOrders[0].total_amount} (${typeof formattedOrders[0].total_amount})`);
+      console.log(`     - date: ${formattedOrders[0].date}`);
+      console.log(`     - created_at: ${formattedOrders[0].created_at}`);
+      console.log(`     - createdAt: ${formattedOrders[0].createdAt}`);
+    }
+
+    res.json({ 
+      success: true, 
+      orders: formattedOrders,
+      _debug: 'ADMIN_BACKEND_CODE_UPDATED_V3'
+    });
   } catch (error) {
     console.error('Get all orders error:', error);
     res.status(500).json({ error: 'Failed to fetch orders' });
@@ -157,6 +266,74 @@ exports.rejectOrder = async (req, res) => {
     await transaction.rollback();
     console.error('Reject order error:', error);
     res.status(500).json({ error: 'Failed to reject order' });
+  }
+};
+
+// Complete order
+exports.completeOrder = async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    const order = await Order.findByPk(id);
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found' });
+    }
+
+    if (order.status !== 'processing') {
+      return res.status(400).json({ error: 'Can only complete orders in processing status' });
+    }
+
+    order.status = 'completed';
+    await order.save();
+
+    res.json({ success: true, message: 'Order completed', order });
+  } catch (error) {
+    console.error('Complete order error:', error);
+    res.status(500).json({ error: 'Failed to complete order' });
+  }
+};
+
+// Cancel order (from processing)
+exports.cancelOrder = async (req, res) => {
+  const transaction = await sequelize.transaction();
+  
+  try {
+    const { id } = req.params;
+    
+    const order = await Order.findByPk(id, {
+      include: [{ model: OrderItem, as: 'items' }],
+      transaction
+    });
+    
+    if (!order) {
+      await transaction.rollback();
+      return res.status(404).json({ error: 'Order not found' });
+    }
+
+    if (order.status !== 'processing') {
+      await transaction.rollback();
+      return res.status(400).json({ error: 'Can only cancel orders in processing status' });
+    }
+
+    // Restore product stock
+    for (const item of order.items) {
+      const product = await Product.findByPk(item.productId, { transaction });
+      if (product) {
+        product.stock += item.quantity;
+        await product.save({ transaction });
+      }
+    }
+
+    order.status = 'cancelled';
+    await order.save({ transaction });
+    
+    await transaction.commit();
+
+    res.json({ success: true, message: 'Order cancelled and stock restored', order });
+  } catch (error) {
+    await transaction.rollback();
+    console.error('Cancel order error:', error);
+    res.status(500).json({ error: 'Failed to cancel order' });
   }
 };
 

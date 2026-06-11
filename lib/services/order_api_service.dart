@@ -21,6 +21,7 @@ class OrderApiService {
       });
       
       debugPrint('✅ Order created successfully');
+      debugPrint('   Response: $response');
       
       return {
         'success': response['success'] ?? true,
@@ -29,9 +30,18 @@ class OrderApiService {
       };
     } catch (e) {
       debugPrint('❌ Error creating order: $e');
+      
+      // Extract more readable error message
+      String errorMessage = e.toString().replaceAll('Exception: ', '');
+      
+      // Check if it's a network error
+      if (errorMessage.contains('Network error')) {
+        errorMessage = 'Gagal membuat pesanan: $errorMessage';
+      }
+      
       return {
         'success': false,
-        'message': 'Gagal membuat pesanan: ${e.toString().replaceAll('Exception: ', '')}',
+        'message': errorMessage,
       };
     }
   }
@@ -46,14 +56,23 @@ class OrderApiService {
 
       final response = await ApiService.get(endpoint);
       
+      debugPrint('📦 Get Orders Response: $response');
+      debugPrint('   Debug marker: ${response['_debug']}');
+      
       if (response['success'] == true) {
-        return response['orders'] ?? [];
+        final orders = response['orders'] ?? [];
+        debugPrint('✅ Fetched ${orders.length} orders');
+        if (orders.isNotEmpty) {
+          debugPrint('   First order full data: ${orders[0]}');
+          debugPrint('   First order total_amount: ${orders[0]['total_amount']} (type: ${orders[0]['total_amount'].runtimeType})');
+        }
+        return orders;
       } else {
         debugPrint('Error fetching orders: ${response['error']}');
         return [];
       }
     } catch (e) {
-      debugPrint('Error fetching orders: $e');
+      debugPrint('❌ Error fetching orders: $e');
       return [];
     }
   }

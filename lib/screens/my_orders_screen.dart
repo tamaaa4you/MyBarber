@@ -52,9 +52,7 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
         return Colors.orange;
       case 'processing':
         return Colors.blue;
-      case 'shipped':
-        return Colors.purple;
-      case 'delivered':
+      case 'completed':
         return Colors.green;
       case 'cancelled':
         return Colors.red;
@@ -69,10 +67,8 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
         return 'Menunggu';
       case 'processing':
         return 'Diproses';
-      case 'shipped':
-        return 'Dikirim';
-      case 'delivered':
-        return 'Terkirim';
+      case 'completed':
+        return 'Selesai';
       case 'cancelled':
         return 'Dibatalkan';
       default:
@@ -86,9 +82,7 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
         return Icons.hourglass_empty;
       case 'processing':
         return Icons.settings;
-      case 'shipped':
-        return Icons.local_shipping;
-      case 'delivered':
+      case 'completed':
         return Icons.check_circle;
       case 'cancelled':
         return Icons.cancel;
@@ -170,15 +164,9 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                   ),
                   const SizedBox(width: 8),
                   _FilterChip(
-                    label: 'Dikirim',
-                    isSelected: _selectedFilter == 'shipped',
-                    onTap: () => setState(() => _selectedFilter = 'shipped'),
-                  ),
-                  const SizedBox(width: 8),
-                  _FilterChip(
                     label: 'Selesai',
-                    isSelected: _selectedFilter == 'delivered',
-                    onTap: () => setState(() => _selectedFilter = 'delivered'),
+                    isSelected: _selectedFilter == 'completed',
+                    onTap: () => setState(() => _selectedFilter = 'completed'),
                   ),
                 ],
               ),
@@ -294,7 +282,13 @@ class _OrderCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final status = order['status'] ?? 'pending';
     final items = order['items'] as List? ?? [];
-    final canCancel = status == 'pending';
+    final canCancel = status == 'pending' || status == 'processing';
+    
+    // Debug: Print order data
+    debugPrint('📦 Order data: ${order.toString()}');
+    debugPrint('   total_amount: ${order['total_amount']} (type: ${order['total_amount'].runtimeType})');
+    final parsedAmount = double.tryParse(order['total_amount'].toString());
+    debugPrint('   parsed amount: $parsedAmount');
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),

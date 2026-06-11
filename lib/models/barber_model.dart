@@ -25,18 +25,54 @@ class BarberModel {
 
   // Factory method to create BarberModel from JSON
   factory BarberModel.fromJson(Map<String, dynamic> json) {
+    // Parse experience - handle both int and string with "Years" suffix
+    int parseExperience(dynamic value) {
+      if (value == null) return 0;
+      if (value is int) return value;
+      if (value is String) {
+        // Extract number from strings like "9 Years Experience" or "9 Years"
+        final match = RegExp(r'(\d+)').firstMatch(value);
+        if (match != null) {
+          return int.tryParse(match.group(1)!) ?? 0;
+        }
+      }
+      return 0;
+    }
+    
+    // Parse review count - handle different field names
+    int parseReviewCount(Map<String, dynamic> json) {
+      return json['reviewCount'] ?? json['review_count'] ?? json['total_reviews'] ?? 0;
+    }
+    
+    // Parse image URL - handle different field names
+    String parseImageUrl(Map<String, dynamic> json) {
+      return json['imageUrl'] ?? json['image_url'] ?? json['image'] ?? json['photo'] ?? '';
+    }
+    
+    // Parse experience years - handle different field names
+    int parseExperienceYears(Map<String, dynamic> json) {
+      final experienceYears = json['experienceYears'] ?? json['experience_years'] ?? json['experience'];
+      return parseExperience(experienceYears);
+    }
+    
     return BarberModel(
       id: json['id'].toString(),
       name: json['name'] ?? '',
-      specialty: json['specialty'] ?? '',
-      imageUrl: json['imageUrl'] ?? '',
+      specialty: json['specialty'] ?? json['specialization'] ?? '',
+      imageUrl: parseImageUrl(json),
       rating: (json['rating'] ?? 0).toDouble(),
-      reviewCount: json['reviewCount'] ?? 0,
-      experience: json['experience'] ?? 0,
+      reviewCount: parseReviewCount(json),
+      experience: parseExperienceYears(json),
       location: json['location'] ?? '',
       portfolioImages: json['portfolioImages'] != null 
-          ? List<String>.from(json['portfolioImages']) 
-          : [],
+          ? (json['portfolioImages'] is List 
+              ? List<String>.from(json['portfolioImages']) 
+              : [])
+          : (json['portfolio_images'] != null 
+              ? (json['portfolio_images'] is List 
+                  ? List<String>.from(json['portfolio_images'])
+                  : [])
+              : []),
       services: json['services'] != null
           ? (json['services'] as List)
               .map((service) => ServiceModel.fromJson(service))
@@ -119,17 +155,39 @@ class ProductModel {
 
   // Factory method to create ProductModel from JSON
   factory ProductModel.fromJson(Map<String, dynamic> json) {
+    // Parse image URL - handle different field names
+    String parseImageUrl(Map<String, dynamic> json) {
+      return json['imageUrl'] ?? json['image_url'] ?? json['image'] ?? '';
+    }
+    
+    // Parse price safely
+    double parsePrice(dynamic value) {
+      if (value == null) return 0;
+      if (value is num) return value.toDouble();
+      if (value is String) return double.tryParse(value) ?? 0;
+      return 0;
+    }
+    
+    // Parse boolean/int to bool
+    bool parseBool(dynamic value) {
+      if (value == null) return false;
+      if (value is bool) return value;
+      if (value is int) return value == 1;
+      if (value is String) return value.toLowerCase() == 'true' || value == '1';
+      return false;
+    }
+    
     return ProductModel(
       id: json['id'].toString(),
       name: json['name'] ?? '',
       category: json['category'] ?? '',
-      imageUrl: json['imageUrl'] ?? '',
-      price: (json['price'] ?? 0).toDouble(),
-      originalPrice: json['originalPrice'] != null 
-          ? (json['originalPrice']).toDouble() 
+      imageUrl: parseImageUrl(json),
+      price: parsePrice(json['price']),
+      originalPrice: json['originalPrice'] != null || json['original_price'] != null
+          ? parsePrice(json['originalPrice'] ?? json['original_price'])
           : null,
-      rating: (json['rating'] ?? 0).toDouble(),
-      isFeatured: json['isFeatured'] == 1 || json['isFeatured'] == true,
+      rating: parsePrice(json['rating']),
+      isFeatured: parseBool(json['isFeatured'] ?? json['is_featured']),
     );
   }
 
@@ -319,7 +377,7 @@ class AppData {
   static const List<ProductModel> products = [
     // Pomade Category
     ProductModel(
-      id: 'p1',
+      id: '1',
       name: 'American Pomade Classic',
       category: 'Pomade',
       imageUrl: 'https://images.unsplash.com/photo-1585751119414-ef2636f8aede?w=400',
@@ -329,7 +387,7 @@ class AppData {
       isFeatured: true,
     ),
     ProductModel(
-      id: 'p6',
+      id: '6',
       name: 'Clay Matte Wax',
       category: 'Pomade',
       imageUrl: 'https://images.unsplash.com/photo-1621607512022-6aecc4fed814?w=400',
@@ -338,7 +396,7 @@ class AppData {
       rating: 4.7,
     ),
     ProductModel(
-      id: 'p13',
+      id: '13',
       name: 'Strong Hold Pomade',
       category: 'Pomade',
       imageUrl: 'https://images.unsplash.com/photo-1585751119414-ef2636f8aede?w=400',
@@ -346,7 +404,7 @@ class AppData {
       rating: 4.6,
     ),
     ProductModel(
-      id: 'p14',
+      id: '14',
       name: 'Water Based Pomade',
       category: 'Pomade',
       imageUrl: 'https://images.unsplash.com/photo-1621607512022-6aecc4fed814?w=400',
@@ -355,7 +413,7 @@ class AppData {
       rating: 4.8,
     ),
     ProductModel(
-      id: 'p15',
+      id: '15',
       name: 'Fiber Wax Premium',
       category: 'Pomade',
       imageUrl: 'https://images.unsplash.com/photo-1585751119414-ef2636f8aede?w=400',
@@ -365,7 +423,7 @@ class AppData {
     
     // Shave Category
     ProductModel(
-      id: 'p2',
+      id: '2',
       name: 'Precision Shave Gel',
       category: 'Shave',
       imageUrl: 'https://images.unsplash.com/photo-1621607512022-6aecc4fed814?w=400',
@@ -373,7 +431,7 @@ class AppData {
       rating: 4.6,
     ),
     ProductModel(
-      id: 'p16',
+      id: '16',
       name: 'Shaving Cream Luxury',
       category: 'Shave',
       imageUrl: 'https://images.unsplash.com/photo-1621607512022-6aecc4fed814?w=400',
@@ -382,7 +440,7 @@ class AppData {
       rating: 4.7,
     ),
     ProductModel(
-      id: 'p17',
+      id: '17',
       name: 'After Shave Balm',
       category: 'Shave',
       imageUrl: 'https://images.unsplash.com/photo-1621607512022-6aecc4fed814?w=400',
@@ -390,7 +448,7 @@ class AppData {
       rating: 4.5,
     ),
     ProductModel(
-      id: 'p18',
+      id: '18',
       name: 'Pre-Shave Oil',
       category: 'Shave',
       imageUrl: 'https://images.unsplash.com/photo-1621607512022-6aecc4fed814?w=400',
@@ -400,7 +458,7 @@ class AppData {
     
     // Hair Care Category
     ProductModel(
-      id: 'p3',
+      id: '3',
       name: 'Revitalizing Hair Tonic',
       category: 'Hair Care',
       imageUrl: 'https://images.unsplash.com/photo-1556228578-8c89e6adf883?w=400',
@@ -409,7 +467,7 @@ class AppData {
       rating: 4.7,
     ),
     ProductModel(
-      id: 'p19',
+      id: '19',
       name: 'Anti-Dandruff Shampoo',
       category: 'Hair Care',
       imageUrl: 'https://images.unsplash.com/photo-1556228578-8c89e6adf883?w=400',
@@ -417,7 +475,7 @@ class AppData {
       rating: 4.6,
     ),
     ProductModel(
-      id: 'p20',
+      id: '20',
       name: 'Hair Growth Serum',
       category: 'Hair Care',
       imageUrl: 'https://images.unsplash.com/photo-1556228578-8c89e6adf883?w=400',
@@ -427,7 +485,7 @@ class AppData {
       isFeatured: true,
     ),
     ProductModel(
-      id: 'p21',
+      id: '21',
       name: 'Conditioner Premium',
       category: 'Hair Care',
       imageUrl: 'https://images.unsplash.com/photo-1556228578-8c89e6adf883?w=400',
@@ -435,7 +493,7 @@ class AppData {
       rating: 4.5,
     ),
     ProductModel(
-      id: 'p22',
+      id: '22',
       name: 'Hair Mask Treatment',
       category: 'Hair Care',
       imageUrl: 'https://images.unsplash.com/photo-1556228578-8c89e6adf883?w=400',
@@ -445,7 +503,7 @@ class AppData {
     
     // Beard Care Category
     ProductModel(
-      id: 'p5',
+      id: '5',
       name: 'Beard Oil Premium',
       category: 'Beard Care',
       imageUrl: 'https://images.unsplash.com/photo-1585751119414-ef2636f8aede?w=400',
@@ -453,7 +511,7 @@ class AppData {
       rating: 4.9,
     ),
     ProductModel(
-      id: 'p23',
+      id: '23',
       name: 'Beard Balm Natural',
       category: 'Beard Care',
       imageUrl: 'https://images.unsplash.com/photo-1585751119414-ef2636f8aede?w=400',
@@ -462,7 +520,7 @@ class AppData {
       rating: 4.8,
     ),
     ProductModel(
-      id: 'p24',
+      id: '24',
       name: 'Beard Wash Shampoo',
       category: 'Beard Care',
       imageUrl: 'https://images.unsplash.com/photo-1585751119414-ef2636f8aede?w=400',
@@ -470,7 +528,7 @@ class AppData {
       rating: 4.6,
     ),
     ProductModel(
-      id: 'p25',
+      id: '25',
       name: 'Beard Growth Oil',
       category: 'Beard Care',
       imageUrl: 'https://images.unsplash.com/photo-1585751119414-ef2636f8aede?w=400',
@@ -478,7 +536,7 @@ class AppData {
       rating: 4.9,
     ),
     ProductModel(
-      id: 'p26',
+      id: '26',
       name: 'Mustache Wax',
       category: 'Beard Care',
       imageUrl: 'https://images.unsplash.com/photo-1585751119414-ef2636f8aede?w=400',
@@ -488,7 +546,7 @@ class AppData {
     
     // Accessories Category
     ProductModel(
-      id: 'p4',
+      id: '4',
       name: 'Sandalwood Pocket Comb',
       category: 'Accessories',
       imageUrl: 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=400',
@@ -496,7 +554,7 @@ class AppData {
       rating: 4.5,
     ),
     ProductModel(
-      id: 'p27',
+      id: '27',
       name: 'Professional Scissors',
       category: 'Accessories',
       imageUrl: 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=400',
@@ -505,7 +563,7 @@ class AppData {
       rating: 4.8,
     ),
     ProductModel(
-      id: 'p28',
+      id: '28',
       name: 'Barber Brush Premium',
       category: 'Accessories',
       imageUrl: 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=400',
@@ -513,7 +571,7 @@ class AppData {
       rating: 4.6,
     ),
     ProductModel(
-      id: 'p29',
+      id: '29',
       name: 'Straight Razor Classic',
       category: 'Accessories',
       imageUrl: 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=400',
@@ -522,7 +580,7 @@ class AppData {
       isFeatured: true,
     ),
     ProductModel(
-      id: 'p30',
+      id: '30',
       name: 'Grooming Kit Complete',
       category: 'Accessories',
       imageUrl: 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=400',
@@ -531,7 +589,7 @@ class AppData {
       rating: 5.0,
     ),
     ProductModel(
-      id: 'p31',
+      id: '31',
       name: 'Travel Grooming Bag',
       category: 'Accessories',
       imageUrl: 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=400',
@@ -539,7 +597,7 @@ class AppData {
       rating: 4.7,
     ),
     ProductModel(
-      id: 'p32',
+      id: '32',
       name: 'Hair Dryer Professional',
       category: 'Accessories',
       imageUrl: 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=400',

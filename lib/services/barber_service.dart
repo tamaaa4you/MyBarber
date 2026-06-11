@@ -10,18 +10,54 @@ class BarberService {
       
       final response = await ApiService.get('/barbers');
       
-      if (response['success'] == true && response['data'] != null) {
-        final List<dynamic> barbersData = response['data'];
-        
-        // Convert each barber JSON to BarberModel
-        final barbers = barbersData.map((json) => BarberModel.fromJson(json)).toList();
-        
-        debugPrint('✅ Successfully fetched ${barbers.length} barbers');
-        return barbers;
+      debugPrint('📥 Raw response: $response');
+      
+      // Handle different response structures
+      List<dynamic> barbersData;
+      
+      if (response is List) {
+        // Direct array response
+        debugPrint('📦 Response is direct array');
+        barbersData = response;
+      } else if (response is Map) {
+        debugPrint('📦 Response is map, checking keys...');
+        // Check various possible keys - data comes FIRST since that's what backend returns
+        if (response.containsKey('data')) {
+          debugPrint('   Found "data" key');
+          barbersData = response['data'];
+        } else if (response.containsKey('barbers')) {
+          debugPrint('   Found "barbers" key');
+          barbersData = response['barbers'];
+        } else if (response['success'] == true) {
+          debugPrint('   Success=true, but no data/barbers key');
+          barbersData = [];
+        } else {
+          debugPrint('❌ Unknown response structure: ${response.keys.toList()}');
+          throw Exception('Unknown response structure');
+        }
       } else {
-        debugPrint('❌ Invalid response format from API');
-        throw Exception('Invalid response format');
+        debugPrint('❌ Invalid response type: ${response.runtimeType}');
+        throw Exception('Invalid response type');
       }
+      
+      if (barbersData.isEmpty) {
+        debugPrint('⚠️ No barbers found in response');
+        return [];
+      }
+      
+      // Convert each barber JSON to BarberModel
+      final barbers = barbersData.map((json) {
+        try {
+          return BarberModel.fromJson(json);
+        } catch (e) {
+          debugPrint('❌ Error parsing barber: $json');
+          debugPrint('   Error: $e');
+          return null;
+        }
+      }).whereType<BarberModel>().toList();
+      
+      debugPrint('✅ Successfully fetched ${barbers.length} barbers');
+      return barbers;
     } catch (e) {
       debugPrint('❌ Error fetching barbers: $e');
       throw Exception('Failed to fetch barbers: $e');

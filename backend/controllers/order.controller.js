@@ -120,9 +120,45 @@ exports.getUserOrders = async (req, res) => {
 
     console.log(`✅ Found ${orders.length} orders for user ${userId}`);
 
+    // Convert totalAmount to number and format dates
+    const formattedOrders = orders.map(order => {
+      const orderData = order.toJSON();
+      
+      // Debug: Log original values with CORRECT field names
+      console.log(`   Order ${orderData.id}: totalAmount = '${orderData.totalAmount}' (${typeof orderData.totalAmount})`);
+      const convertedAmount = parseFloat(orderData.totalAmount) || 0;
+      console.log(`   Converted to: ${convertedAmount} (${typeof convertedAmount})`);
+      
+      return {
+        ...orderData,
+        total_amount: convertedAmount,  // Add snake_case version for consistency
+        // Add snake_case for order_number for consistency
+        order_number: orderData.orderNumber,
+        // Add formatted date fields as ISO strings
+        date: orderData.createdAt ? new Date(orderData.createdAt).toISOString() : null,
+        created_at: orderData.createdAt ? new Date(orderData.createdAt).toISOString() : null,
+        updated_at: orderData.updatedAt ? new Date(orderData.updatedAt).toISOString() : null,
+        items: orderData.items?.map(item => ({
+          ...item,
+          price: parseFloat(item.price) || 0,
+          subtotal: parseFloat(item.subtotal) || 0
+        }))
+      };
+    });
+    console.log(`📤 Sending response with ${formattedOrders.length} orders`);
+    if (formattedOrders.length > 0) {
+      console.log(`   First order #${formattedOrders[0].id}:`);
+      console.log(`     - order_number: ${formattedOrders[0].order_number || formattedOrders[0].orderNumber}`);
+      console.log(`     - total_amount: ${formattedOrders[0].total_amount} (${typeof formattedOrders[0].total_amount})`);
+      console.log(`     - date: ${formattedOrders[0].date}`);
+      console.log(`     - created_at: ${formattedOrders[0].created_at}`);
+      console.log(`     - createdAt: ${formattedOrders[0].createdAt}`);
+    }
+
     res.json({ 
       success: true,
-      orders 
+      orders: formattedOrders,
+      _debug: 'BACKEND_CODE_UPDATED_V3' // Updated marker
     });
   } catch (error) {
     console.error('Get orders error:', error);

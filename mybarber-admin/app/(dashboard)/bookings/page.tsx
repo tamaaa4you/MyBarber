@@ -60,6 +60,32 @@ export default function BookingsPage() {
     }
   }
 
+  const completeBooking = async (bookingId: string | number) => {
+    try {
+      const response = await apiClient.put(`/admin/bookings/${bookingId}/complete`)
+      if (response.success) {
+        toast.success('Booking marked as completed')
+        fetchBookings()
+      }
+    } catch (error) {
+      console.error('Failed to complete booking:', error)
+      toast.error('Failed to complete booking')
+    }
+  }
+
+  const cancelBooking = async (bookingId: string | number) => {
+    try {
+      const response = await apiClient.put(`/admin/bookings/${bookingId}/cancel`)
+      if (response.success) {
+        toast.success('Booking cancelled successfully')
+        fetchBookings()
+      }
+    } catch (error) {
+      console.error('Failed to cancel booking:', error)
+      toast.error('Failed to cancel booking')
+    }
+  }
+
   const getStatusColor = (status: string) => {
     // This function is no longer needed, we'll use StatusBadge component
     const colors = {
@@ -211,6 +237,24 @@ export default function BookingsPage() {
                         >
                           <XCircle className="h-4 w-4" />
                           Reject
+                        </button>
+                      </div>
+                    )}
+                    {booking.status === 'confirmed' && (
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => completeBooking(booking.id)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-green-100 px-3 py-1.5 text-sm font-medium text-green-700 hover:bg-green-200 transition-colors"
+                        >
+                          <CheckCircle className="h-4 w-4" />
+                          Complete
+                        </button>
+                        <button
+                          onClick={() => cancelBooking(booking.id)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-red-100 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-200 transition-colors"
+                        >
+                          <XCircle className="h-4 w-4" />
+                          Cancel
                         </button>
                       </div>
                     )}

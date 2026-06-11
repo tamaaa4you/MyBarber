@@ -23,7 +23,7 @@ const Order = sequelize.define('Order', {
     field: 'order_number'
   },
   status: {
-    type: DataTypes.ENUM('pending', 'processing', 'shipped', 'delivered', 'cancelled'),
+    type: DataTypes.ENUM('pending', 'processing', 'completed', 'cancelled'),
     defaultValue: 'processing'
   },
   totalAmount: {

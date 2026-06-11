@@ -6,7 +6,7 @@ async function generateTestUrl() {
     password: 'admin123'
   });
   
-  const url = `http://localhost:3000/auto-login?jwt=${loginRes.data.token}`;
+  const url = `http://localhost:3001/admin/?jwt=${loginRes.data.token}`;
   
   console.log('\n========================================');
   console.log('TEST AUTO-LOGIN MANUALLY');

@@ -11,7 +11,6 @@ import {
   ShoppingCart,
   Package,
   Wrench,
-  BarChart3,
   LogOut,
 } from 'lucide-react'
 import { useAuthStore } from '@/store/auth-store'
@@ -52,11 +51,6 @@ const menuItems = [
     title: 'Services',
     icon: Wrench,
     href: '/services',
-  },
-  {
-    title: 'Analytics',
-    icon: BarChart3,
-    href: '/analytics',
   },
 ]
 

@@ -20,7 +20,7 @@ async function testAuthMe() {
     console.log('User:', meRes.data.user.name, '- Role:', meRes.data.user.role);
     
     // Test auto-login URL format
-    const autoLoginUrl = `http://localhost:3000/auto-login?jwt=${loginRes.data.token}`;
+    const autoLoginUrl = `http://localhost:3001/admin/?jwt=${loginRes.data.token}`;
     console.log('\n✓ Auto-login URL ready:');
     console.log(autoLoginUrl.substring(0, 80) + '...');
     console.log('\n✅ Backend ready! Copy URL above and test in browser manually.');

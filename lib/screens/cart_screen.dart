@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../main.dart';
 import '../providers/cart_provider.dart';
 import '../widgets/common_widgets.dart';
-import '../services/order_service.dart';
 import '../services/order_api_service.dart';
 import 'my_orders_screen.dart';
 
@@ -255,6 +254,26 @@ class CartScreen extends StatelessWidget {
   }
 
   void _showCheckoutSuccess(BuildContext context, CartProvider cart) async {
+    // Validate cart items before proceeding
+    bool hasInvalidProduct = false;
+    for (var item in cart.cartItems) {
+      try {
+        int.parse(item.product.id.toString());
+      } catch (e) {
+        hasInvalidProduct = true;
+        debugPrint('❌ Invalid product ID: ${item.product.id}');
+        break;
+      }
+    }
+    
+    if (hasInvalidProduct) {
+      _showErrorDialog(
+        context, 
+        'Terdapat produk dengan ID tidak valid di keranjang. Silakan hapus produk tersebut dan coba lagi.'
+      );
+      return;
+    }
+
     // Show loading dialog
     showDialog(
       context: context,
@@ -268,13 +287,7 @@ class CartScreen extends StatelessWidget {
       // Prepare order items for API
       final items = cart.cartItems.map((cartItem) {
         // Parse productId to ensure it's a valid integer
-        int productId;
-        try {
-          productId = int.parse(cartItem.product.id.toString());
-        } catch (e) {
-          debugPrint('Warning: Invalid productId ${cartItem.product.id}, defaulting to 0');
-          productId = 0;
-        }
+        final productId = int.parse(cartItem.product.id.toString());
         
         return {
           'productId': productId,

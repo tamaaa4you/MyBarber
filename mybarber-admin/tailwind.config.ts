@@ -33,7 +33,7 @@ const config: Config = {
         },
         muted: {
           DEFAULT: '#F5F2ED',
-          foreground: '#6B6B6B',
+          foreground: '#4A4A4A',
         },
         accent: {
           DEFAULT: '#D9C3A5',

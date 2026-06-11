@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { apiClient } from '@/lib/api'
 import {
   Users,
@@ -10,6 +11,7 @@ import {
 } from 'lucide-react'
 
 export default function DashboardPage() {
+  const router = useRouter()
   const [stats, setStats] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -76,8 +78,11 @@ export default function DashboardPage() {
 
       {/* Stats Grid - 4 Columns */}
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-        {/* Total Users */}
-        <div className="rounded-2xl border border-border bg-card p-6 shadow-md hover:shadow-lg transition-shadow">
+        {/* Total Users - Clickable */}
+        <button
+          onClick={() => router.push('/users')}
+          className="rounded-2xl border border-border bg-card p-6 shadow-md hover:shadow-lg hover:scale-105 transition-all cursor-pointer text-left"
+        >
           <div className="flex items-center justify-between">
             <div className="flex-1">
               <p className="text-sm font-medium text-muted-foreground">Total Users</p>
@@ -93,10 +98,13 @@ export default function DashboardPage() {
               <Users className="h-7 w-7 text-primary" strokeWidth={1.5} />
             </div>
           </div>
-        </div>
+        </button>
 
-        {/* Total Barbers */}
-        <div className="rounded-2xl border border-border bg-card p-6 shadow-md hover:shadow-lg transition-shadow">
+        {/* Total Barbers - Clickable */}
+        <button
+          onClick={() => router.push('/barbers')}
+          className="rounded-2xl border border-border bg-card p-6 shadow-md hover:shadow-lg hover:scale-105 transition-all cursor-pointer text-left"
+        >
           <div className="flex items-center justify-between">
             <div className="flex-1">
               <p className="text-sm font-medium text-muted-foreground">Total Barbers</p>
@@ -112,10 +120,13 @@ export default function DashboardPage() {
               <Scissors className="h-7 w-7 text-primary" strokeWidth={1.5} />
             </div>
           </div>
-        </div>
+        </button>
 
-        {/* Total Bookings */}
-        <div className="rounded-2xl border border-border bg-card p-6 shadow-md hover:shadow-lg transition-shadow">
+        {/* Total Bookings - Clickable */}
+        <button
+          onClick={() => router.push('/bookings')}
+          className="rounded-2xl border border-border bg-card p-6 shadow-md hover:shadow-lg hover:scale-105 transition-all cursor-pointer text-left"
+        >
           <div className="flex items-center justify-between">
             <div className="flex-1">
               <p className="text-sm font-medium text-muted-foreground">Total Bookings</p>
@@ -131,10 +142,13 @@ export default function DashboardPage() {
               <Calendar className="h-7 w-7 text-primary" strokeWidth={1.5} />
             </div>
           </div>
-        </div>
+        </button>
 
-        {/* Total Orders */}
-        <div className="rounded-2xl border border-border bg-card p-6 shadow-md hover:shadow-lg transition-shadow">
+        {/* Total Orders - Clickable */}
+        <button
+          onClick={() => router.push('/orders')}
+          className="rounded-2xl border border-border bg-card p-6 shadow-md hover:shadow-lg hover:scale-105 transition-all cursor-pointer text-left"
+        >
           <div className="flex items-center justify-between">
             <div className="flex-1">
               <p className="text-sm font-medium text-muted-foreground">Total Orders</p>
@@ -150,7 +164,7 @@ export default function DashboardPage() {
               <ShoppingCart className="h-7 w-7 text-primary" strokeWidth={1.5} />
             </div>
           </div>
-        </div>
+        </button>
       </div>
 
       {/* Period Stats - 2 Columns */}

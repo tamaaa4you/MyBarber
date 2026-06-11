@@ -347,7 +347,7 @@ exports.generateAdminToken = async (req, res) => {
     const oneTimeToken = generateOneTimeToken(userId);
     
     // Generate dashboard URL with token
-    const dashboardUrl = `http://localhost:3000/auto-login?token=${oneTimeToken}`;
+    const dashboardUrl = `http://localhost:3001/admin/?jwt=${oneTimeToken}`;
     
     console.log('✅ One-time token generated for admin:', user.email);
     

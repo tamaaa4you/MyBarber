@@ -74,6 +74,7 @@ class _HomeScreenState extends State<HomeScreen> {
   
   // Fetch barbers from API
   Future<void> _fetchBarbers() async {
+    debugPrint('🔄 Starting to fetch barbers...');
     setState(() {
       _isBarbersLoading = true;
       _barbersError = null;
@@ -81,11 +82,17 @@ class _HomeScreenState extends State<HomeScreen> {
     
     try {
       final barbers = await BarberService.fetchBarbers();
+      debugPrint('✅ Received ${barbers.length} barbers from API');
+      if (barbers.isNotEmpty) {
+        debugPrint('   First barber: ${barbers[0].name} (ID: ${barbers[0].id})');
+      }
       setState(() {
         _barbers = barbers;
         _isBarbersLoading = false;
       });
+      debugPrint('✅ Barbers state updated successfully');
     } catch (e) {
+      debugPrint('❌ Error fetching barbers: $e');
       setState(() {
         _barbersError = e.toString();
         _isBarbersLoading = false;
@@ -97,6 +104,7 @@ class _HomeScreenState extends State<HomeScreen> {
   
   // Fetch products from API
   Future<void> _fetchProducts() async {
+    debugPrint('🔄 Starting to fetch products...');
     setState(() {
       _isProductsLoading = true;
       _productsError = null;
@@ -104,11 +112,17 @@ class _HomeScreenState extends State<HomeScreen> {
     
     try {
       final products = await ProductService.fetchProducts();
+      debugPrint('✅ Received ${products.length} products from API');
+      if (products.isNotEmpty) {
+        debugPrint('   First product: ${products[0].name} (ID: ${products[0].id})');
+      }
       setState(() {
         _products = products;
         _isProductsLoading = false;
       });
+      debugPrint('✅ Products state updated successfully');
     } catch (e) {
+      debugPrint('❌ Error fetching products: $e');
       setState(() {
         _productsError = e.toString();
         _isProductsLoading = false;
@@ -167,6 +181,16 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  // Refresh all data
+  Future<void> _refreshData() async {
+    debugPrint('🔄 Refreshing all data...');
+    await Future.wait([
+      _fetchBarbers(),
+      _fetchProducts(),
+    ]);
+    debugPrint('✅ Data refresh complete');
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -176,31 +200,36 @@ class _HomeScreenState extends State<HomeScreen> {
           // Main content with top padding to avoid overlap with sticky navbar
           Positioned.fill(
             top: kStickyNavbarHeight,
-            child: CustomScrollView(
-              controller: _scrollController,
-              slivers: [
-                // Hero Section with Bold Typography (reduced height to account for navbar)
-                SliverToBoxAdapter(child: _buildHeroSection()),
+            child: RefreshIndicator(
+              onRefresh: _refreshData,
+              color: AppColors.primary,
+              backgroundColor: AppColors.cardBackground,
+              child: CustomScrollView(
+                controller: _scrollController,
+                slivers: [
+                  // Hero Section with Bold Typography (reduced height to account for navbar)
+                  SliverToBoxAdapter(child: _buildHeroSection()),
 
-                // Quick Actions
-                SliverToBoxAdapter(child: _buildQuickActions()),
+                  // Quick Actions
+                  SliverToBoxAdapter(child: _buildQuickActions()),
 
-                // Services
-                SliverToBoxAdapter(child: _buildServicesSection()),
+                  // Services
+                  SliverToBoxAdapter(child: _buildServicesSection()),
 
-                // Featured Barbers
-                SliverToBoxAdapter(child: _buildFeaturedBarbersSection()),
+                  // Featured Barbers
+                  SliverToBoxAdapter(child: _buildFeaturedBarbersSection()),
 
-                // Shop Section with key
-                SliverToBoxAdapter(
-                  child: Container(
-                    key: _shopSectionKey, // Add key to shop section
-                    child: _buildShopSection(),
+                  // Shop Section with key
+                  SliverToBoxAdapter(
+                    child: Container(
+                      key: _shopSectionKey, // Add key to shop section
+                      child: _buildShopSection(),
+                    ),
                   ),
-                ),
 
-                const SliverToBoxAdapter(child: SizedBox(height: 120)), // Extra padding for cart bar
-              ],
+                  const SliverToBoxAdapter(child: SizedBox(height: 120)), // Extra padding for cart bar
+                ],
+              ),
             ),
           ),
           
@@ -541,6 +570,34 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           const SizedBox(height: 20),
+          // Debug info banner if there are errors but we have data
+          if (_barbersError != null && _barbers.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: AppColors.accent.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppColors.accent.withOpacity(0.3)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.info_outline, size: 16, color: AppColors.accent),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Showing cached data. Pull down to refresh.',
+                        style: GoogleFonts.poppins(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           // Loading State
           if (_isBarbersLoading)
             Center(
@@ -617,6 +674,34 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           const SizedBox(height: 20),
+          // Debug info banner if there are errors but we have data
+          if (_productsError != null && _products.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(right: 20, bottom: 12),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: AppColors.accent.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppColors.accent.withOpacity(0.3)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.info_outline, size: 16, color: AppColors.accent),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Showing cached data. Pull down to refresh.',
+                        style: GoogleFonts.poppins(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           // Loading State
           if (_isProductsLoading)
             Center(
